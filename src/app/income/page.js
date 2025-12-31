@@ -1,0 +1,83 @@
+"use client";
+import React, { useState, useEffect } from 'react';
+import IncomeForm from '@/components/IncomeForm';
+import { getIncomeEntries, deleteIncomeEntry } from '@/lib/storage';
+import { formatCurrency, formatDate } from '@/lib/utils';
+
+export default function IncomePage() {
+    const [entries, setEntries] = useState([]);
+
+    const loadEntries = () => {
+        setEntries(getIncomeEntries().reverse()); // Newest first
+    };
+
+    useEffect(() => {
+        loadEntries();
+    }, []);
+
+    const handleDelete = (id) => {
+        if (confirm('Delete this entry?')) {
+            const updated = deleteIncomeEntry(id);
+            setEntries(updated.reverse());
+        }
+    };
+
+    return (
+        <div className="space-y-8">
+            <h2 className="text-2xl font-bold text-gray-800">Income Tracker</h2>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-1">
+                    <IncomeForm onSuccess={loadEntries} />
+                </div>
+
+                <div className="lg:col-span-2">
+                    <div className="bg-white rounded-lg shadow overflow-hidden">
+                        <table className="min-w-full divide-y divide-gray-200">
+                            <thead className="bg-gray-50">
+                                <tr>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-200">
+                                {entries.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="4" className="px-6 py-4 text-center text-sm text-gray-500">
+                                            No income recorded yet.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    entries.map((entry) => (
+                                        <tr key={entry.id}>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {formatDate(entry.date)}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                                <div>{entry.description}</div>
+                                                <div className="text-xs text-gray-400">{entry.category}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-green-600">
+                                                {formatCurrency(entry.amount)}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button
+                                                    onClick={() => handleDelete(entry.id)}
+                                                    className="text-red-600 hover:text-red-900"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
