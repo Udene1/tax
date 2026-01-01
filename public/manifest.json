@@ -1,0 +1,16 @@
+{
+  "name": "Nigeria Tax Calc 2026",
+  "short_name": "TaxCalc NG",
+  "description": "Nigerian Tax & Accounting Calculator based on 2025 Act",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#15803d",
+  "icons": [
+    {
+      "src": "favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
