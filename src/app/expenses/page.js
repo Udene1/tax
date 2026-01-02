@@ -1,7 +1,8 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import ExpenseForm from '@/components/ExpenseForm';
-import { getExpenseEntries, deleteExpenseEntry } from '@/lib/storage';
+import BankUpload from '@/components/BankUpload';
+import { getExpenseEntries, saveExpenseEntry, deleteExpenseEntry } from '@/lib/storage';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function ExpensesPage() {
@@ -22,12 +23,31 @@ export default function ExpensesPage() {
         }
     };
 
+    const handleBankImport = (importedTxns) => {
+        // importedTxns: { date, description, amount, category, vat }
+        importedTxns.forEach(tx => {
+            saveExpenseEntry({
+                date: tx.date,
+                description: tx.description,
+                amount: tx.amount,
+                category: tx.category,
+                vatPaid: tx.vat || 0
+            });
+        });
+        loadEntries();
+        alert(`Successfully imported ${importedTxns.length} transactions.`);
+    };
+
     return (
         <div className="space-y-8">
             <h2 className="text-2xl font-bold text-gray-800">Expense Tracker</h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 space-y-6">
+                    <div className="bg-white p-4 rounded-lg shadow">
+                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Bank Import</h3>
+                        <BankUpload onImport={handleBankImport} type="expense" />
+                    </div>
                     <ExpenseForm onSuccess={loadEntries} />
                 </div>
 

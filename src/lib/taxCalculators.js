@@ -68,8 +68,8 @@ export const calculatePIT = (annualIncome, expenses = 0, reliefs = {}) => {
     const grossIncome = annualIncome;
     const taxableIncomeBeforeReliefs = Math.max(0, grossIncome - expenses);
 
-    // 1. Exemption Check
-    if (taxableIncomeBeforeReliefs <= TAX_CONSTANTS.PIT.EXEMPT_THRESHOLD) {
+    // 1. Exemption Check (Standard ₦800k threshold on Chargeable Income usually, but practically on Assessable for low earners)
+    if (taxableIncomeBeforeReliefs <= 800000) {
         return {
             tax: 0,
             chargeableIncome: 0,
@@ -82,43 +82,94 @@ export const calculatePIT = (annualIncome, expenses = 0, reliefs = {}) => {
     // 2. Calculate Reliefs
     let totalRelief = 0;
 
-    // Pension (8%) & NHF (2.5%) assumed on Gross Income
-    totalRelief += (grossIncome * TAX_CONSTANTS.PIT.RELIEFS.PENSION_RATE);
-    totalRelief += (grossIncome * TAX_CONSTANTS.PIT.RELIEFS.NHF_RATE);
+    // CRA: Higher of 200k or 1% Gross + 20% of Earned Income (Assessable)
+    // Simplified for MVP: 200k + 20% of Gross/Assessable
+    const cra = Math.max(200000, 0.01 * grossIncome) + (0.20 * taxableIncomeBeforeReliefs);
+    totalRelief += cra;
+
+    // Pension (8%) & NHF (2.5%)
+    totalRelief += (grossIncome * (TAX_CONSTANTS.PIT.RELIEFS.PENSION_RATE || 0.08));
+    totalRelief += (grossIncome * (TAX_CONSTANTS.PIT.RELIEFS.NHF_RATE || 0.025));
 
     // Rent Relief (20% of rent paid, capped at 500k)
     if (reliefs.rentPaid) {
-        const rentRelief = Math.min(
-            reliefs.rentPaid * TAX_CONSTANTS.PIT.RELIEFS.RENT_RATE,
-            TAX_CONSTANTS.PIT.RELIEFS.RENT_CAP
-        );
+        const rentRelief = Math.min(reliefs.rentPaid * 0.20, 500000);
         totalRelief += rentRelief;
+    }
+
+    // Life Assurance
+    if (reliefs.lifeAssurance) {
+        totalRelief += reliefs.lifeAssurance;
     }
 
     // 3. Chargeable Income
     const chargeableIncome = Math.max(0, taxableIncomeBeforeReliefs - totalRelief);
 
-    // 4. Rate Bands (Simplified Estimate: 15% - 25%)
-    let tax = 0;
-    // Estimation: First ₦2M at 15%, Balance at 25%
-    const bandLimit = 2000000;
+    // 4. Rate Bands (2026 Strict Progressive)
+    // 1st ₦800k @ 0%
+    // Next ₦2.2M @ 15% (Cumulative 3M)
+    // Next ₦3.0M @ 18% (Cumulative 6M)
+    // Next ₦5.0M @ 21% (Cumulative 11M)
+    // Next ₦9.0M @ 23% (Cumulative 20M)
+    // Above ₦20M @ 25%
 
-    if (chargeableIncome <= bandLimit) {
-        tax = chargeableIncome * 0.15;
-    } else {
-        tax = (bandLimit * 0.15) + ((chargeableIncome - bandLimit) * 0.25);
+    let tax = 0;
+    let remaining = chargeableIncome;
+    let breakdown = [];
+
+    // Band 1: 0 - 800k @ 0%
+    const band1 = Math.min(remaining, 800000);
+    remaining -= band1;
+    breakdown.push(`First ₦${band1.toLocaleString()} @ 0%: ₦0`);
+
+    if (remaining > 0) {
+        // Band 2: Next 2.2M @ 15%
+        const band2 = Math.min(remaining, 2200000);
+        const tax2 = band2 * 0.15;
+        tax += tax2;
+        remaining -= band2;
+        breakdown.push(`Next ₦${band2.toLocaleString()} @ 15%: ₦${tax2.toLocaleString()}`);
+    }
+
+    if (remaining > 0) {
+        // Band 3: Next 3M @ 18%
+        const band3 = Math.min(remaining, 3000000);
+        const tax3 = band3 * 0.18;
+        tax += tax3;
+        remaining -= band3;
+        breakdown.push(`Next ₦${band3.toLocaleString()} @ 18%: ₦${tax3.toLocaleString()}`);
+    }
+
+    if (remaining > 0) {
+        // Band 4: Next 5M @ 21%
+        const band4 = Math.min(remaining, 5000000);
+        const tax4 = band4 * 0.21;
+        tax += tax4;
+        remaining -= band4;
+        breakdown.push(`Next ₦${band4.toLocaleString()} @ 21%: ₦${tax4.toLocaleString()}`);
+    }
+
+    if (remaining > 0) {
+        // Band 5: Next 9M @ 23%
+        const band5 = Math.min(remaining, 9000000);
+        const tax5 = band5 * 0.23;
+        tax += tax5;
+        remaining -= band5;
+        breakdown.push(`Next ₦${band5.toLocaleString()} @ 23%: ₦${tax5.toLocaleString()}`);
+    }
+
+    if (remaining > 0) {
+        // Band 6: Above 20M @ 25%
+        const tax6 = remaining * 0.25;
+        tax += tax6;
+        breakdown.push(`Balance ₦${remaining.toLocaleString()} @ 25%: ₦${tax6.toLocaleString()}`);
     }
 
     return {
         tax,
         chargeableIncome,
         totalRelief,
-        breakdown: [
-            { label: "Gross Income", value: grossIncome },
-            { label: "Allowable Expenses", value: expenses * -1 },
-            { label: "Reliefs Deducted", value: totalRelief * -1 },
-            { label: "Chargeable Income", value: chargeableIncome }
-        ],
-        message: "Progressive Rate Applied"
+        breakdown,
+        message: "2026 Progressive Rules Applied"
     };
 };

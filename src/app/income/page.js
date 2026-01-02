@@ -1,14 +1,15 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import IncomeForm from '@/components/IncomeForm';
-import { getIncomeEntries, deleteIncomeEntry } from '@/lib/storage';
+import BankUpload from '@/components/BankUpload';
+import { getIncomeEntries, saveIncomeEntry, deleteIncomeEntry } from '@/lib/storage';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function IncomePage() {
     const [entries, setEntries] = useState([]);
 
     const loadEntries = () => {
-        setEntries(getIncomeEntries().reverse()); // Newest first
+        setEntries(getIncomeEntries().reverse());
     };
 
     useEffect(() => {
@@ -22,12 +23,29 @@ export default function IncomePage() {
         }
     };
 
+    const handleBankImport = (importedTxns) => {
+        importedTxns.forEach(tx => {
+            saveIncomeEntry({
+                date: tx.date,
+                description: tx.description,
+                amount: tx.amount,
+                category: tx.category || 'Sales/Services'
+            });
+        });
+        loadEntries();
+        alert(`Successfully imported ${importedTxns.length} income transactions.`);
+    };
+
     return (
         <div className="space-y-8">
             <h2 className="text-2xl font-bold text-gray-800">Income Tracker</h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 space-y-6">
+                    <div className="bg-white p-4 rounded-lg shadow">
+                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Bank Import</h3>
+                        <BankUpload onImport={handleBankImport} type="income" />
+                    </div>
                     <IncomeForm onSuccess={loadEntries} />
                 </div>
 
